@@ -4,7 +4,8 @@ import { GoogleGenAI, GenerateContentResponse } from '@google/genai';
 import { ChatMessage } from '../types';
 
 const ChatWindow: React.FC = () => {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+  // Extended type to include grounding metadata
+  const [messages, setMessages] = useState<(ChatMessage & { grounding?: any[] })[]>([]);
   const [input, setInput] = useState('');
   const [isTyping, setIsTyping] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -24,7 +25,8 @@ const ChatWindow: React.FC = () => {
     setIsTyping(true);
 
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
+      // Initialize with process.env.API_KEY directly
+      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
       const response = await ai.models.generateContent({
         model: 'gemini-3-flash-preview',
         contents: input,
@@ -34,10 +36,14 @@ const ChatWindow: React.FC = () => {
         }
       });
 
-      const aiMsg: ChatMessage = {
+      // Extract grounding chunks as required by guidelines
+      const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
+
+      const aiMsg: ChatMessage & { grounding?: any[] } = {
         role: 'model',
         text: response.text || 'Sorry, I encountered an error.',
-        timestamp: Date.now()
+        timestamp: Date.now(),
+        grounding: groundingChunks
       };
       setMessages(prev => [...prev, aiMsg]);
     } catch (error) {
@@ -64,13 +70,35 @@ const ChatWindow: React.FC = () => {
         )}
         
         {messages.map((msg, idx) => (
-          <div key={idx} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+          <div key={idx} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
             <div className={`max-w-[80%] rounded-2xl px-5 py-3 shadow-sm ${
               msg.role === 'user' 
                 ? 'bg-blue-600 text-white' 
                 : 'glass text-gray-100'
             }`}>
               <p className="whitespace-pre-wrap text-sm leading-relaxed">{msg.text}</p>
+              
+              {/* Display grounding sources if available */}
+              {msg.grounding && msg.grounding.length > 0 && (
+                <div className="mt-4 pt-3 border-t border-gray-700/50">
+                  <p className="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2">Sources</p>
+                  <div className="flex flex-wrap gap-2">
+                    {msg.grounding.map((chunk, cIdx) => (
+                      chunk.web && (
+                        <a 
+                          key={cIdx} 
+                          href={chunk.web.uri} 
+                          target="_blank" 
+                          rel="noreferrer"
+                          className="text-[10px] bg-gray-800 hover:bg-gray-700 text-blue-400 px-2 py-1 rounded-md transition-colors truncate max-w-[200px]"
+                        >
+                          {chunk.web.title || chunk.web.uri}
+                        </a>
+                      )
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         ))}

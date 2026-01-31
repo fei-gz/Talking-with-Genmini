@@ -43,13 +43,11 @@ const LiveAssistant: React.FC = () => {
     setTranscriptions([]);
 
     try {
-      // Check for API key if available in the environment helper
       // @ts-ignore
       if (window.aistudio && !(await window.aistudio.hasSelectedApiKey())) {
         await handleKeySetup();
       }
 
-      // Instantiate fresh GoogleGenAI to ensure latest key is used right before connect
       const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
       
       const inCtx = new (window.AudioContext || (window as any).webkitAudioContext)({ sampleRate: 16000 });
@@ -72,7 +70,7 @@ const LiveAssistant: React.FC = () => {
               const inputData = e.inputBuffer.getChannelData(0);
               const pcmBlob = createPcmBlob(inputData);
               sessionPromise.then(session => {
-                if (session) session.sendRealtimeInput({ media: pcmBlob });
+                session.sendRealtimeInput({ media: pcmBlob });
               });
             };
             
@@ -106,21 +104,15 @@ const LiveAssistant: React.FC = () => {
 
             if (message.serverContent?.outputTranscription) {
                const text = message.serverContent.outputTranscription.text;
-               setTranscriptions(prev => [...prev.slice(-4), `Model: ${text}`]);
+               setTranscriptions(prev => [...prev.slice(-4), `AI: ${text}`]);
             }
             if (message.serverContent?.inputTranscription) {
                const text = message.serverContent.inputTranscription.text;
-               setTranscriptions(prev => [...prev.slice(-4), `You: ${text}`]);
+               setTranscriptions(prev => [...prev.slice(-4), `你: ${text}`]);
             }
           },
           onerror: (err: any) => {
-            console.error('Live Error:', err);
-            const errMsg = err?.message || String(err);
-            if (errMsg.toLowerCase().includes('permission') || errMsg.toLowerCase().includes('unavailable') || errMsg.toLowerCase().includes('not found')) {
-              setError("API access issue. A paid API key with billing enabled is likely required for Gemini Live features.");
-            } else {
-              setError(`Connection error: ${errMsg}`);
-            }
+            setError("连接失败。Gemini Live 可能需要付费 API 密钥。");
             cleanup();
           },
           onclose: () => cleanup()
@@ -128,7 +120,7 @@ const LiveAssistant: React.FC = () => {
         config: {
           responseModalities: [Modality.AUDIO],
           speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Zephyr' } } },
-          systemInstruction: 'You are a lively, helpful voice assistant. Keep answers brief for voice flow.',
+          systemInstruction: '你是一名严厉但专业的职场导师或面试官。使用中文进行交流。保持简短有力的对话，专注于模拟汇报或面试场景。',
           outputAudioTranscription: {},
           inputAudioTranscription: {}
         }
@@ -136,9 +128,7 @@ const LiveAssistant: React.FC = () => {
 
       sessionRef.current = await sessionPromise;
     } catch (error: any) {
-      console.error('Failed to start live session:', error);
-      const errMsg = error?.message || String(error);
-      setError(`Startup failed: ${errMsg}`);
+      setError(`启动失败: ${error.message}`);
       setIsConnecting(false);
     }
   };
@@ -155,33 +145,20 @@ const LiveAssistant: React.FC = () => {
         )}
 
         <div className="space-y-2">
-          <h2 className="text-3xl font-bold ai-gradient-text">Live Voice Intelligence</h2>
-          <p className="text-gray-400">Natural, low-latency conversation with Gemini.</p>
+          <h2 className="text-3xl font-bold ai-gradient-text">职场模拟汇报</h2>
+          <p className="text-gray-400">与 AI 导师进行实时的汇报练习或模拟面试。</p>
         </div>
 
         {error && (
-          <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-400 text-sm animate-fade-in text-left">
-            <p className="font-semibold mb-2 flex items-center gap-2">
-              <svg className="w-4 h-4" fill="currentColor" viewBox="0 0 20 20"><path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" /></svg>
-              Connection Issue
-            </p>
-            <p className="mb-4 opacity-90">{error}</p>
-            <div className="flex flex-col gap-2">
-              <button 
-                onClick={handleKeySetup}
-                className="bg-red-500 hover:bg-red-400 text-white py-2.5 px-4 rounded-xl transition-all font-bold shadow-lg shadow-red-500/20 text-center"
-              >
-                Select Paid API Key
-              </button>
-              <a 
-                href="https://ai.google.dev/gemini-api/docs/billing" 
-                target="_blank" 
-                rel="noreferrer"
-                className="text-xs text-center underline opacity-70 hover:opacity-100 mt-1"
-              >
-                View Billing Documentation
-              </a>
-            </div>
+          <div className="p-4 bg-red-500/10 border border-red-500/30 rounded-2xl text-red-400 text-sm text-left">
+            <p className="font-semibold mb-2">连接错误</p>
+            <p className="mb-4">{error}</p>
+            <button 
+              onClick={handleKeySetup}
+              className="bg-red-500 hover:bg-red-400 text-white py-2 px-4 rounded-xl transition-all font-bold text-center w-full"
+            >
+              选择付费 API 密钥
+            </button>
           </div>
         )}
 
@@ -220,7 +197,7 @@ const LiveAssistant: React.FC = () => {
                 : 'bg-blue-600 hover:bg-blue-500 text-white shadow-xl shadow-blue-600/20'
             }`}
           >
-            {isConnecting ? 'Connecting...' : isActive ? 'End Conversation' : 'Start Talking'}
+            {isConnecting ? '连接中...' : isActive ? '结束汇报' : '开始模拟'}
           </button>
           
           <div className="h-24 overflow-hidden text-sm text-gray-500 flex flex-col justify-end space-y-1">
@@ -229,9 +206,9 @@ const LiveAssistant: React.FC = () => {
                 <p key={idx} className="animate-fade-in opacity-80">{t}</p>
               ))
             ) : (
-              !isActive && !isConnecting && <p>Click to start a real-time voice session</p>
+              !isActive && !isConnecting && <p>点击开始实时职场对话模拟</p>
             )}
-            {isConnecting && <p className="animate-pulse">Handshaking with Gemini Live...</p>}
+            {isConnecting && <p className="animate-pulse">正在与 AI 导师建立连接...</p>}
           </div>
         </div>
       </div>
@@ -245,12 +222,8 @@ const LiveAssistant: React.FC = () => {
           from { opacity: 0; transform: translateY(5px); }
           to { opacity: 0.8; transform: translateY(0); }
         }
-        .animate-wave {
-          animation-name: wave;
-        }
-        .animate-fade-in {
-          animation: fade-in 0.3s ease-out forwards;
-        }
+        .animate-wave { animation-name: wave; }
+        .animate-fade-in { animation: fade-in 0.3s ease-out forwards; }
       `}</style>
     </div>
   );

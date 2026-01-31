@@ -1,11 +1,12 @@
 
 import React, { useState } from 'react';
 import { GoogleGenAI } from '@google/genai';
-import { GeneratedImage } from '../types';
+import { GeneratedVisual } from '../types';
 
 const ImageLab: React.FC = () => {
   const [prompt, setPrompt] = useState('');
-  const [images, setImages] = useState<GeneratedImage[]>([]);
+  // Correctly use GeneratedVisual from types.ts
+  const [images, setImages] = useState<GeneratedVisual[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
 
   const generateImage = async () => {
@@ -13,7 +14,8 @@ const ImageLab: React.FC = () => {
     setIsGenerating(true);
 
     try {
-      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
+      // Use process.env.API_KEY directly as per guidelines
+      const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
       const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash-image',
         contents: { parts: [{ text: prompt }] },
