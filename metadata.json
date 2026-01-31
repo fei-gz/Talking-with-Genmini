@@ -1,0 +1,8 @@
+{
+  "name": "Gemini OmniHub",
+  "description": "A world-class omnimodal platform integrating Gemini Chat, Image Generation, and Live Voice Assistant.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}
